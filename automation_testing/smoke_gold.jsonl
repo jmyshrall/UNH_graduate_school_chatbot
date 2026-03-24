@@ -1,0 +1,44 @@
+# automation_testing/smoke_gold.jsonl
+# Pick ~20 questions that cover each category
+cat automation_testing/gold.jsonl \
+  | python -c "
+import sys, json, random
+lines = [l for l in sys.stdin if l.strip()]
+records = [json.loads(l) for l in lines]
+
+# One from each category
+from collections import defaultdict
+by_cat = defaultdict(list)
+for r in records:
+    by_cat[r['id'].split(':')[0]].append(r)
+
+sampled = []
+for cat, recs in by_cat.items():
+    sampled.extend(random.sample(recs, min(2, len(recs))))
+
+for r in sampled:
+    print(json.dumps(r))
+" > automation_testing/smoke_gold.jsonl
+```
+
+**6. Jenkins job configuration**
+
+In Jenkins UI:
+- New Item → Pipeline
+- Under "Pipeline": choose "Pipeline script from SCM"
+- SCM: Git, repo URL, credentials if private
+- Branch: `*/main`
+- Script Path: `Jenkinsfile`
+- Check "GitHub hook trigger for GITScm polling"
+
+**One practical consideration** — your README notes that "Start Test Run in dashboard halts with large goldset." Jenkins runs `run_tests.py` as a subprocess, so the same issue would apply. The smoke set sidesteps this, but if you want full test runs you'd need to fix the timeout in `dashboard.py` (currently hardcoded at 300 seconds) or just always trigger full tests from the command line rather than the dashboard.
+
+**Folder structure after adding CI:**
+```
+.
+├── Jenkinsfile                          # ← new
+├── automation_testing/
+│   ├── smoke_gold.jsonl                 # ← new (small subset for CI)
+│   ├── gold.jsonl                       # existing full set
+│   └── run_tests.py
+└── ...
